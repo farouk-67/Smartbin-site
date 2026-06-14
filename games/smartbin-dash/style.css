@@ -185,7 +185,7 @@ body {
     margin-bottom: 8px;
 }
 
-/* ==================== JEU ==================== */
+/* ==================== JEU (1 JOUEUR) ==================== */
 #game-container {
     position: relative;
     height: 100vh;
@@ -202,6 +202,8 @@ body {
     display: block;
     background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 100%);
     margin: 0 auto;
+    width: 100%;
+    height: 100%;
 }
 
 .game-ui {
@@ -238,6 +240,101 @@ body {
 
 .powerup-indicator.active {
     display: block;
+}
+
+/* ==================== JEU (2 JOUEURS - MULTIJOUER) ==================== */
+#multiplayer-container {
+    position: relative;
+    height: 100vh;
+    width: 100%;
+    background: var(--bg-color);
+    overflow: hidden;
+}
+
+#multiplayer-container.hidden {
+    display: none;
+}
+
+#multiplayer-canvas {
+    display: block;
+    background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 100%);
+    margin: 0 auto;
+    width: 100%;
+    height: 100%;
+}
+
+.multiplayer-ui {
+    position: absolute;
+    top: 10px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 20px;
+    color: white;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 0.8rem;
+    z-index: 10;
+}
+
+.player-score {
+    background: rgba(0, 0, 0, 0.5);
+    padding: 5px 10px;
+    border-radius: 5px;
+}
+
+/* Boutons tactiles pour le multijoueur */
+.touch-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 20;
+    pointer-events: none;
+}
+
+.touch-control {
+    pointer-events: auto;
+    width: 48%;
+}
+
+.touch-control.left {
+    text-align: left;
+}
+
+.touch-control.right {
+    text-align: right;
+}
+
+.touch-btn {
+    background: var(--btn-color);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    padding: 15px 30px;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 0.8rem;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #1a1a2e;
+    transition: all 0.1s ease;
+    user-select: none;
+}
+
+.touch-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #1a1a2e;
+    background: var(--btn-hover);
+}
+
+/* Style pour mobile */
+@media (max-width: 768px) {
+    .touch-btn {
+        padding: 12px 25px;
+        font-size: 0.7rem;
+    }
 }
 
 /* ==================== GAME OVER SCREEN ==================== */

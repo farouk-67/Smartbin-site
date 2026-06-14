@@ -18,7 +18,8 @@
                 <p>Meilleur score: <span id="best-score">0</span></p>
             </div>
             
-            <button id="play-btn" class="btn">JOUER</button>
+            <button id="play-btn" class="btn">1 JOUEUR</button>
+            <button id="multiplayer-btn" class="btn">2 JOUEURS</button>
             <button id="skins-btn" class="btn">SKINS</button>
             <button id="rules-btn" class="btn">RÈGLES</button>
             
@@ -63,7 +64,7 @@
         </div>
     </div>
 
-    <!-- Jeu -->
+    <!-- Jeu (1 joueur) -->
     <div id="game-container" class="hidden">
         <canvas id="game-canvas"></canvas>
         <div class="game-ui">
@@ -82,6 +83,42 @@
                 <p>Meilleur score: <span id="final-best-score">0</span></p>
                 <button id="restart-btn" class="btn">REJOUER</button>
                 <button id="menu-btn" class="btn">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Jeu (2 joueurs - Multijoueur) -->
+    <div id="multiplayer-container" class="hidden">
+        <canvas id="multiplayer-canvas"></canvas>
+        <div class="multiplayer-ui">
+            <div class="player-score" id="player1-ui">
+                <p>P1: <span id="player1-score">0</span> | ❤️ <span id="player1-lives">3</span></p>
+            </div>
+            <div class="player-score" id="player2-ui">
+                <p>P2: <span id="player2-score">0</span> | ❤️ <span id="player2-lives">3</span></p>
+            </div>
+            <div class="powerup-indicator" id="multiplayer-powerup-indicator"></div>
+        </div>
+        
+        <!-- Boutons tactiles pour le multijoueur -->
+        <div class="touch-controls">
+            <div class="touch-control left" id="player1-jump">
+                <button class="touch-btn">SAUTER</button>
+            </div>
+            <div class="touch-control right" id="player2-jump">
+                <button class="touch-btn">SAUTER</button>
+            </div>
+        </div>
+        
+        <!-- Écran Game Over pour multijoueur -->
+        <div id="multiplayer-game-over-screen" class="game-over-screen hidden">
+            <div class="game-over-content">
+                <h2>GAME OVER</h2>
+                <p>P1: <span id="multiplayer-final-score-p1">0</span></p>
+                <p>P2: <span id="multiplayer-final-score-p2">0</span></p>
+                <p>Meilleur score: <span id="multiplayer-final-best-score">0</span></p>
+                <button id="multiplayer-restart-btn" class="btn">REJOUER</button>
+                <button id="multiplayer-menu-btn" class="btn">MENU</button>
             </div>
         </div>
     </div>

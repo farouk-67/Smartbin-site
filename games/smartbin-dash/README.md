@@ -8,25 +8,44 @@
 
 ### **Sur PC**
 1. Ouvre le fichier `index.html` dans ton navigateur (Chrome, Firefox, Edge, etc.).
-2. Clique sur **"JOUER"** pour commencer.
+2. Choisis un mode :
+   - **"1 JOUEUR"** : Mode solo classique.
+   - **"2 JOUEURS"** : Mode multijoueur (split-screen).
 3. **Contrôles** :
-   - **Barre d'espace** ou **clic gauche** pour sauter.
+   - **Mode solo** : **Barre d'espace** ou **clic gauche** pour sauter.
+   - **Mode 2 joueurs** :
+     - **Joueur 1 (gauche)** : Touche **A** pour sauter.
+     - **Joueur 2 (droite)** : Touche **L** pour sauter.
    - **M** pour activer/désactiver les sons.
 
 ### **Sur Mobile**
 1. Ouvre le fichier `index.html` dans ton navigateur mobile.
-2. Appuie sur **"JOUER"** pour commencer.
+2. Choisis un mode :
+   - **"1 JOUEUR"** : Mode solo classique.
+   - **"2 JOUEURS"** : Mode multijoueur avec **boutons tactiles**.
 3. **Contrôles** :
-   - **Tap** n'importe où sur l'écran pour sauter.
+   - **Mode solo** : **Tap** n'importe où sur l'écran pour sauter.
+   - **Mode 2 joueurs** :
+     - **Joueur 1 (gauche)** : Appuie sur le bouton **SAUTER** à gauche.
+     - **Joueur 2 (droite)** : Appuie sur le bouton **SAUTER** à droite.
 
 ---
 
 ## 🎯 **Règles du Jeu**
 
+### **Mode Solo**
 - **But** : Survivre le plus longtemps possible en évitant les obstacles (déchets, sacs poubelles, déchets toxiques).
 - **Score** : +1 point par seconde survécue, +10 points par pièce collectée.
 - **Vies** : Tu as **3 vies** au départ. Perdre une vie en cas de collision avec un obstacle.
 - **Game Over** : Quand tes vies tombent à 0.
+
+### **Mode 2 Joueurs (Multijoueur)**
+- **But** : Les deux joueurs survivent ensemble le plus longtemps possible.
+- **Score** : Chaque joueur a son propre score (+1 point par seconde, +10 points par pièce collectée).
+- **Vies** : Chaque joueur a **3 vies** au départ.
+- **Game Over** : La partie s'arrête quand **les deux joueurs** perdent leurs vies.
+- **Bonus** : Les bonus peuvent être collectés par n'importe quel joueur.
+- **Obstacles** : Les obstacles apparaissent au centre et doivent être évités par les deux joueurs.
 
 ---
 

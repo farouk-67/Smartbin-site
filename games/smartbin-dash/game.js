@@ -13,14 +13,19 @@ const SKIN_UNLOCK_SCORES = [50, 100, 200]; // Scores pour débloquer les skins
 
 // ==================== VARIABLES GLOBALES ====================
 let canvas, ctx;
-let gameContainer, menu, skinsMenu, rulesMenu, gameOverScreen;
-let playBtn, skinsBtn, rulesBtn, backToMenuBtn, backToMenuRulesBtn, restartBtn, menuBtn;
+let gameContainer, multiplayerContainer;
+let menu, skinsMenu, rulesMenu, gameOverScreen, multiplayerGameOverScreen;
+let playBtn, multiplayerBtn, skinsBtn, rulesBtn, backToMenuBtn, backToMenuRulesBtn;
+let restartBtn, menuBtn, multiplayerRestartBtn, multiplayerMenuBtn;
 let currentScoreEl, bestScoreEl, finalScoreEl, finalBestScoreEl, livesEl;
-let skinsGrid, powerupIndicator;
+let player1ScoreEl, player2ScoreEl, player1LivesEl, player2LivesEl;
+let multiplayerFinalScoreP1El, multiplayerFinalScoreP2El, multiplayerFinalBestScoreEl;
+let skinsGrid, powerupIndicator, multiplayerPowerupIndicator;
 
 // État du jeu
 let gameRunning = false;
 let gamePaused = false;
+let gameMode = 'single'; // 'single' ou 'multiplayer'
 let score = 0;
 let bestScore = localStorage.getItem('smartbinBestScore') || 0;
 let lives = 3;
@@ -30,7 +35,7 @@ let magnetTimer = 0;
 let isDoubleScoreActive = false;
 let doubleScoreTimer = 0;
 
-// Joueur
+// Joueur (mode solo)
 let player = {
     x: 100,
     y: CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT,
@@ -40,6 +45,34 @@ let player = {
     color: '#3498db',
     skin: localStorage.getItem('smartbinSelectedSkin') || 'default'
 };
+
+// Joueurs (mode multijoueur)
+let players = [
+    {
+        x: 100,
+        y: CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT,
+        width: PLAYER_WIDTH,
+        height: PLAYER_HEIGHT,
+        velocityY: 0,
+        color: '#3498db',
+        skin: 'default',
+        score: 0,
+        lives: 3,
+        side: 'left' // Position à gauche de l'écran
+    },
+    {
+        x: CANVAS_WIDTH - 150,
+        y: CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT,
+        width: PLAYER_WIDTH,
+        height: PLAYER_HEIGHT,
+        velocityY: 0,
+        color: '#e74c3c',
+        skin: 'default',
+        score: 0,
+        lives: 3,
+        side: 'right' // Position à droite de l'écran
+    }
+];
 
 // Skins disponibles
 const skins = [
@@ -58,9 +91,88 @@ let lastBonusTime = 0;
 // Sol
 let groundY = CANVAS_HEIGHT - GROUND_HEIGHT;
 
-// Sons (générés avec Web Audio API)
+// Sons (Web Audio API)
 let audioContext;
 let soundEnabled = true;
+let backgroundOscillator;
+
+// Contrôles tactiles
+let player1JumpBtn, player2JumpBtn;
+let isPlayer1Jumping = false;
+let isPlayer2Jumping = false;
+
+// ==================== INITIALISATION ====================
+function init() {
+    // Récupération des éléments DOM
+    canvas = document.getElementById('game-canvas');
+    ctx = canvas.getContext('2d');
+    
+    gameContainer = document.getElementById('game-container');
+    multiplayerContainer = document.getElementById('multiplayer-container');
+    menu = document.getElementById('menu');
+    skinsMenu = document.getElementById('skins-menu');
+    rulesMenu = document.getElementById('rules-menu');
+    gameOverScreen = document.getElementById('game-over-screen');
+    multiplayerGameOverScreen = document.getElementById('multiplayer-game-over-screen');
+    
+    playBtn = document.getElementById('play-btn');
+    multiplayerBtn = document.getElementById('multiplayer-btn');
+    skinsBtn = document.getElementById('skins-btn');
+    rulesBtn = document.getElementById('rules-btn');
+    backToMenuBtn = document.getElementById('back-to-menu');
+    backToMenuRulesBtn = document.getElementById('back-to-menu-rules');
+    restartBtn = document.getElementById('restart-btn');
+    menuBtn = document.getElementById('menu-btn');
+    multiplayerRestartBtn = document.getElementById('multiplayer-restart-btn');
+    multiplayerMenuBtn = document.getElementById('multiplayer-menu-btn');
+    
+    currentScoreEl = document.getElementById('current-score');
+    bestScoreEl = document.getElementById('best-score');
+    finalScoreEl = document.getElementById('final-score');
+    finalBestScoreEl = document.getElementById('final-best-score');
+    livesEl = document.getElementById('lives');
+    
+    player1ScoreEl = document.getElementById('player1-score');
+    player2ScoreEl = document.getElementById('player2-score');
+    player1LivesEl = document.getElementById('player1-lives');
+    player2LivesEl = document.getElementById('player2-lives');
+    
+    multiplayerFinalScoreP1El = document.getElementById('multiplayer-final-score-p1');
+    multiplayerFinalScoreP2El = document.getElementById('multiplayer-final-score-p2');
+    multiplayerFinalBestScoreEl = document.getElementById('multiplayer-final-best-score');
+    
+    skinsGrid = document.getElementById('skins-grid');
+    powerupIndicator = document.getElementById('powerup-indicator');
+    multiplayerPowerupIndicator = document.getElementById('multiplayer-powerup-indicator');
+    
+    // Boutons tactiles
+    player1JumpBtn = document.getElementById('player1-jump');
+    player2JumpBtn = document.getElementById('player2-jump');
+    
+    // Définir la taille du canvas
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+    
+    // Initialiser l'audio
+    initAudio();
+    
+    // Charger les skins débloqués
+    loadUnlockedSkins();
+    
+    // Mettre à jour l'affichage du meilleur score
+    bestScoreEl.textContent = bestScore;
+    finalBestScoreEl.textContent = bestScore;
+    multiplayerFinalBestScoreEl.textContent = bestScore;
+    
+    // Initialiser les skins dans le menu
+    initSkinsMenu();
+    
+    // Événements
+    setupEventListeners();
+    
+    // Démarrer le jeu (masqué par défaut)
+    showMenu();
+}
 
 // Initialiser l'AudioContext
 function initAudio() {
@@ -148,8 +260,7 @@ function playGameOverSound() {
     oscillator.stop(audioContext.currentTime + 0.3);
 }
 
-// Jouer la musique de fond (simple boucle)
-let backgroundOscillator;
+// Jouer la musique de fond
 function playBackgroundMusic() {
     if (!soundEnabled || !audioContext || backgroundOscillator) return;
     backgroundOscillator = audioContext.createOscillator();
@@ -167,58 +278,6 @@ function stopBackgroundMusic() {
         backgroundOscillator.stop(audioContext.currentTime);
         backgroundOscillator = null;
     }
-}
-
-// ==================== INITIALISATION ====================
-function init() {
-    // Récupération des éléments DOM
-    canvas = document.getElementById('game-canvas');
-    ctx = canvas.getContext('2d');
-    
-    gameContainer = document.getElementById('game-container');
-    menu = document.getElementById('menu');
-    skinsMenu = document.getElementById('skins-menu');
-    rulesMenu = document.getElementById('rules-menu');
-    gameOverScreen = document.getElementById('game-over-screen');
-    
-    playBtn = document.getElementById('play-btn');
-    skinsBtn = document.getElementById('skins-btn');
-    rulesBtn = document.getElementById('rules-btn');
-    backToMenuBtn = document.getElementById('back-to-menu');
-    backToMenuRulesBtn = document.getElementById('back-to-menu-rules');
-    restartBtn = document.getElementById('restart-btn');
-    menuBtn = document.getElementById('menu-btn');
-    
-    currentScoreEl = document.getElementById('current-score');
-    bestScoreEl = document.getElementById('best-score');
-    finalScoreEl = document.getElementById('final-score');
-    finalBestScoreEl = document.getElementById('final-best-score');
-    livesEl = document.getElementById('lives');
-    skinsGrid = document.getElementById('skins-grid');
-    powerupIndicator = document.getElementById('powerup-indicator');
-    
-    // Initialiser l'audio
-    initAudio();
-    
-    // Définir la taille du canvas
-    canvas.width = CANVAS_WIDTH;
-    canvas.height = CANVAS_HEIGHT;
-    
-    // Charger les skins débloqués
-    loadUnlockedSkins();
-    
-    // Mettre à jour l'affichage du meilleur score
-    bestScoreEl.textContent = bestScore;
-    finalBestScoreEl.textContent = bestScore;
-    
-    // Initialiser les skins dans le menu
-    initSkinsMenu();
-    
-    // Événements
-    setupEventListeners();
-    
-    // Démarrer le jeu (masqué par défaut)
-    showMenu();
 }
 
 // Charger les skins débloqués depuis localStorage
@@ -265,44 +324,81 @@ function selectSkin(skinId) {
     localStorage.setItem('smartbinSelectedSkin', skinId);
     const selectedSkin = skins.find(skin => skin.id === skinId);
     player.color = selectedSkin.color;
+    // Mettre à jour les joueurs en mode multijoueur
+    players[0].skin = skinId;
+    players[0].color = selectedSkin.color;
     initSkinsMenu(); // Rafraîchir l'affichage
 }
 
 // ==================== ÉVÉNEMENTS ====================
 function setupEventListeners() {
     // Boutons du menu
-    playBtn.addEventListener('click', startGame);
+    playBtn.addEventListener('click', () => startGame('single'));
+    multiplayerBtn.addEventListener('click', () => startGame('multiplayer'));
     skinsBtn.addEventListener('click', showSkinsMenu);
     rulesBtn.addEventListener('click', showRulesMenu);
     backToMenuBtn.addEventListener('click', showMenu);
     backToMenuRulesBtn.addEventListener('click', showMenu);
-    restartBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', () => startGame('single'));
     menuBtn.addEventListener('click', showMenu);
+    multiplayerRestartBtn.addEventListener('click', () => startGame('multiplayer'));
+    multiplayerMenuBtn.addEventListener('click', showMenu);
     
-    // Contrôles du jeu
+    // Contrôles du jeu (mode solo)
     document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && gameRunning && !gamePaused) {
+        if (e.code === 'Space' && gameRunning && !gamePaused && gameMode === 'single') {
             e.preventDefault();
             jump();
         }
     });
     
-    // Clic/touch pour sauter
+    // Clic/touch pour sauter (mode solo)
     canvas.addEventListener('click', () => {
-        if (gameRunning && !gamePaused) {
+        if (gameRunning && !gamePaused && gameMode === 'single') {
             jump();
         }
     });
     
-    // Touch pour mobile
-    canvas.addEventListener('touchstart', (e) => {
+    // Boutons tactiles pour le multijoueur
+    player1JumpBtn.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if (gameRunning && !gamePaused) {
-            jump();
+        if (gameRunning && !gamePaused && gameMode === 'multiplayer') {
+            isPlayer1Jumping = true;
+            jumpPlayer(0);
         }
     });
     
-    // Bouton de mute (optionnel)
+    player1JumpBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        isPlayer1Jumping = false;
+    });
+    
+    player2JumpBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameRunning && !gamePaused && gameMode === 'multiplayer') {
+            isPlayer2Jumping = true;
+            jumpPlayer(1);
+        }
+    });
+    
+    player2JumpBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        isPlayer2Jumping = false;
+    });
+    
+    // Contrôles clavier pour le multijoueur (pour tester sur PC)
+    document.addEventListener('keydown', (e) => {
+        if (!gameRunning || gamePaused || gameMode !== 'multiplayer') return;
+        if (e.code === 'KeyA') { // Joueur 1 saute avec A
+            e.preventDefault();
+            jumpPlayer(0);
+        } else if (e.code === 'KeyL') { // Joueur 2 saute avec L
+            e.preventDefault();
+            jumpPlayer(1);
+        }
+    });
+    
+    // Bouton de mute
     document.addEventListener('keydown', (e) => {
         if (e.code === 'KeyM') {
             soundEnabled = !soundEnabled;
@@ -321,9 +417,11 @@ function showMenu() {
     skinsMenu.classList.add('hidden');
     rulesMenu.classList.add('hidden');
     gameContainer.classList.add('hidden');
+    multiplayerContainer.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    multiplayerGameOverScreen.classList.add('hidden');
     gameRunning = false;
-    backgroundMusic.pause();
+    stopBackgroundMusic();
 }
 
 function showSkinsMenu() {
@@ -331,7 +429,9 @@ function showSkinsMenu() {
     skinsMenu.classList.remove('hidden');
     rulesMenu.classList.add('hidden');
     gameContainer.classList.add('hidden');
+    multiplayerContainer.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    multiplayerGameOverScreen.classList.add('hidden');
 }
 
 function showRulesMenu() {
@@ -339,11 +439,15 @@ function showRulesMenu() {
     skinsMenu.classList.add('hidden');
     rulesMenu.classList.remove('hidden');
     gameContainer.classList.add('hidden');
+    multiplayerContainer.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    multiplayerGameOverScreen.classList.add('hidden');
 }
 
 // ==================== DÉMARRAGE DU JEU ====================
-function startGame() {
+function startGame(mode) {
+    gameMode = mode;
+    
     // Réinitialiser le jeu
     resetGame();
     
@@ -352,7 +456,15 @@ function startGame() {
     skinsMenu.classList.add('hidden');
     rulesMenu.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
-    gameContainer.classList.remove('hidden');
+    multiplayerGameOverScreen.classList.add('hidden');
+    
+    if (mode === 'single') {
+        gameContainer.classList.remove('hidden');
+        multiplayerContainer.classList.add('hidden');
+    } else {
+        gameContainer.classList.add('hidden');
+        multiplayerContainer.classList.remove('hidden');
+    }
     
     // Démarrer la boucle de jeu
     gameRunning = true;
@@ -381,14 +493,36 @@ function resetGame() {
     isDoubleScoreActive = false;
     doubleScoreTimer = 0;
     
-    player.x = 100;
-    player.y = CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT;
-    player.velocityY = 0;
-    
-    currentScoreEl.textContent = score;
-    livesEl.textContent = lives;
-    powerupIndicator.textContent = '';
-    powerupIndicator.classList.remove('active');
+    if (gameMode === 'single') {
+        player.x = 100;
+        player.y = CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT;
+        player.velocityY = 0;
+        
+        currentScoreEl.textContent = score;
+        livesEl.textContent = lives;
+        powerupIndicator.textContent = '';
+        powerupIndicator.classList.remove('active');
+    } else {
+        // Réinitialiser les joueurs
+        players[0].x = 100;
+        players[0].y = CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT;
+        players[0].velocityY = 0;
+        players[0].score = 0;
+        players[0].lives = 3;
+        
+        players[1].x = CANVAS_WIDTH - 150;
+        players[1].y = CANVAS_HEIGHT - GROUND_HEIGHT - PLAYER_HEIGHT;
+        players[1].velocityY = 0;
+        players[1].score = 0;
+        players[1].lives = 3;
+        
+        player1ScoreEl.textContent = players[0].score;
+        player2ScoreEl.textContent = players[1].score;
+        player1LivesEl.textContent = players[0].lives;
+        player2LivesEl.textContent = players[1].lives;
+        multiplayerPowerupIndicator.textContent = '';
+        multiplayerPowerupIndicator.classList.remove('active');
+    }
 }
 
 // ==================== BOUCLE DE JEU ====================
@@ -411,17 +545,34 @@ function gameLoop(timestamp) {
 
 // ==================== MISE À JOUR DU JEU ====================
 function update(deltaTime) {
-    // Mettre à jour le score (1 point par frame ~ 60 FPS = 1 point/60ms)
-    score += 0.1;
-    currentScoreEl.textContent = Math.floor(score);
-    
-    // Augmenter la difficulté progressivement
-    if (score > 100) gameSpeed = GAME_SPEED * 1.2;
-    if (score > 300) gameSpeed = GAME_SPEED * 1.5;
-    if (score > 600) gameSpeed = GAME_SPEED * 1.8;
-    
-    // Mettre à jour le joueur
-    updatePlayer(deltaTime);
+    if (gameMode === 'single') {
+        // Mettre à jour le score
+        score += 0.1;
+        currentScoreEl.textContent = Math.floor(score);
+        
+        // Augmenter la difficulté progressivement
+        if (score > 100) gameSpeed = GAME_SPEED * 1.2;
+        if (score > 300) gameSpeed = GAME_SPEED * 1.5;
+        if (score > 600) gameSpeed = GAME_SPEED * 1.8;
+        
+        // Mettre à jour le joueur
+        updatePlayer(deltaTime);
+    } else {
+        // Mettre à jour les scores des joueurs
+        players[0].score += 0.1;
+        players[1].score += 0.1;
+        player1ScoreEl.textContent = Math.floor(players[0].score);
+        player2ScoreEl.textContent = Math.floor(players[1].score);
+        
+        // Augmenter la difficulté progressivement
+        const maxScore = Math.max(players[0].score, players[1].score);
+        if (maxScore > 100) gameSpeed = GAME_SPEED * 1.2;
+        if (maxScore > 300) gameSpeed = GAME_SPEED * 1.5;
+        if (maxScore > 600) gameSpeed = GAME_SPEED * 1.8;
+        
+        // Mettre à jour les joueurs
+        updatePlayers(deltaTime);
+    }
     
     // Générer des obstacles
     generateObstacles(deltaTime);
@@ -441,6 +592,36 @@ function update(deltaTime) {
     // Mettre à jour les power-ups
     updatePowerUps(deltaTime);
     
+    // Mettre à jour le meilleur score (mode solo)
+    if (gameMode === 'single') {
+        if (Math.floor(score) > bestScore) {
+            bestScore = Math.floor(score);
+            bestScoreEl.textContent = bestScore;
+            finalBestScoreEl.textContent = bestScore;
+            multiplayerFinalBestScoreEl.textContent = bestScore;
+            localStorage.setItem('smartbinBestScore', bestScore);
+        }
+        
+        // Déblocage des skins
+        checkSkinUnlocks();
+    } else {
+        // Mettre à jour le meilleur score (mode multijoueur)
+        const maxScore = Math.max(Math.floor(players[0].score), Math.floor(players[1].score));
+        if (maxScore > bestScore) {
+            bestScore = maxScore;
+            bestScoreEl.textContent = bestScore;
+            finalBestScoreEl.textContent = bestScore;
+            multiplayerFinalBestScoreEl.textContent = bestScore;
+            localStorage.setItem('smartbinBestScore', bestScore);
+        }
+    }
+}
+
+// Mettre à jour le joueur (mode solo)
+function updatePlayer(deltaTime) {
+    player.velocityY += GRAVITY * (deltaTime / 16);
+    player.y += player.velocityY;
+    
     // Vérifier si le joueur est tombé
     if (player.y + player.height > groundY) {
         player.y = groundY - player.height;
@@ -452,26 +633,29 @@ function update(deltaTime) {
         player.y = 0;
         player.velocityY = 0;
     }
-    
-    // Mettre à jour le meilleur score
-    if (Math.floor(score) > bestScore) {
-        bestScore = Math.floor(score);
-        bestScoreEl.textContent = bestScore;
-        finalBestScoreEl.textContent = bestScore;
-        localStorage.setItem('smartbinBestScore', bestScore);
+}
+
+// Mettre à jour les joueurs (mode multijoueur)
+function updatePlayers(deltaTime) {
+    for (let i = 0; i < players.length; i++) {
+        players[i].velocityY += GRAVITY * (deltaTime / 16);
+        players[i].y += players[i].velocityY;
+        
+        // Vérifier si le joueur est tombé
+        if (players[i].y + players[i].height > groundY) {
+            players[i].y = groundY - players[i].height;
+            players[i].velocityY = 0;
+        }
+        
+        // Vérifier si le joueur est en haut de l'écran
+        if (players[i].y < 0) {
+            players[i].y = 0;
+            players[i].velocityY = 0;
+        }
     }
-    
-    // Déblocage des skins
-    checkSkinUnlocks();
 }
 
-// Mettre à jour le joueur
-function updatePlayer(deltaTime) {
-    player.velocityY += GRAVITY * (deltaTime / 16); // Normaliser pour 60 FPS
-    player.y += player.velocityY;
-}
-
-// Sauter
+// Sauter (mode solo)
 function jump() {
     if (player.y + player.height >= groundY) {
         player.velocityY = JUMP_FORCE;
@@ -479,10 +663,18 @@ function jump() {
     }
 }
 
+// Sauter pour un joueur spécifique (mode multijoueur)
+function jumpPlayer(playerIndex) {
+    if (players[playerIndex].y + players[playerIndex].height >= groundY) {
+        players[playerIndex].velocityY = JUMP_FORCE;
+        if (soundEnabled) playJumpSound();
+    }
+}
+
 // Générer des obstacles
 function generateObstacles(deltaTime) {
     const now = Date.now();
-    if (now - lastObstacleTime > OBSTACLE_FREQUENCY - (score * 0.1)) {
+    if (now - lastObstacleTime > OBSTACLE_FREQUENCY - (gameSpeed * 50)) {
         // Type d'obstacle aléatoire
         const types = ['trash', 'bag', 'toxic'];
         const type = types[Math.floor(Math.random() * types.length)];
@@ -490,9 +682,13 @@ function generateObstacles(deltaTime) {
         const height = type === 'bag' ? 60 : 40;
         const width = type === 'bag' ? 30 : 40;
         
+        // Positionner l'obstacle au centre pour le mode multijoueur
+        const x = CANVAS_WIDTH;
+        const y = groundY - height;
+        
         obstacles.push({
-            x: CANVAS_WIDTH,
-            y: groundY - height,
+            x: x,
+            y: y,
             width: width,
             height: height,
             type: type,
@@ -506,11 +702,12 @@ function generateObstacles(deltaTime) {
 // Générer des bonus
 function generateBonuses(deltaTime) {
     const now = Date.now();
-    if (now - lastBonusTime > BONUS_FREQUENCY - (score * 0.2)) {
+    if (now - lastBonusTime > BONUS_FREQUENCY - (gameSpeed * 100)) {
         // Type de bonus aléatoire
         const types = ['coin', 'battery', 'magnet'];
         const type = types[Math.floor(Math.random() * types.length)];
         
+        // Position aléatoire en haut de l'écran
         bonuses.push({
             x: CANVAS_WIDTH,
             y: Math.random() * (CANVAS_HEIGHT - GROUND_HEIGHT - 100) + 50,
@@ -548,13 +745,15 @@ function updateBonuses(deltaTime) {
         
         // Effet de l'aimant
         if (isMagnetActive) {
-            const dx = player.x + player.width / 2 - (bonuses[i].x + bonuses[i].width / 2);
-            const dy = player.y + player.height / 2 - (bonuses[i].y + bonuses[i].height / 2);
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            if (distance < 200) {
-                bonuses[i].x += dx * 0.1;
-                bonuses[i].y += dy * 0.1;
+            for (let j = 0; j < players.length; j++) {
+                const dx = players[j].x + players[j].width / 2 - (bonuses[i].x + bonuses[i].width / 2);
+                const dy = players[j].y + players[j].height / 2 - (bonuses[i].y + bonuses[i].height / 2);
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < 200) {
+                    bonuses[i].x += dx * 0.1;
+                    bonuses[i].y += dy * 0.1;
+                }
             }
         }
     }
@@ -562,56 +761,120 @@ function updateBonuses(deltaTime) {
 
 // Vérifier les collisions
 function checkCollisions() {
-    // Collisions avec les obstacles
-    for (let i = 0; i < obstacles.length; i++) {
-        const obstacle = obstacles[i];
-        if (
-            player.x < obstacle.x + obstacle.width &&
-            player.x + player.width > obstacle.x &&
-            player.y < obstacle.y + obstacle.height &&
-            player.y + player.height > obstacle.y
-        ) {
-            // Collision détectée
-            obstacles.splice(i, 1);
-            lives--;
-            livesEl.textContent = lives;
-            
-            if (soundEnabled) playGameOverSound();
-            
-            if (lives <= 0) {
-                endGame();
-            }
-            break;
-        }
-    }
-    
-    // Collisions avec les bonus
-    for (let i = 0; i < bonuses.length; i++) {
-        const bonus = bonuses[i];
-        if (
-            player.x < bonus.x + bonus.width &&
-            player.x + player.width > bonus.x &&
-            player.y < bonus.y + bonus.height &&
-            player.y + player.height > bonus.y
-        ) {
-            // Bonus collecté
-            bonuses.splice(i, 1);
-            
-            if (bonus.type === 'coin') {
-                score += isDoubleScoreActive ? 20 : 10;
-                if (soundEnabled) playCoinSound();
-            } else if (bonus.type === 'battery') {
-                lives = Math.min(lives + 1, 3);
+    if (gameMode === 'single') {
+        // Collisions avec les obstacles
+        for (let i = 0; i < obstacles.length; i++) {
+            const obstacle = obstacles[i];
+            if (
+                player.x < obstacle.x + obstacle.width &&
+                player.x + player.width > obstacle.x &&
+                player.y < obstacle.y + obstacle.height &&
+                player.y + player.height > obstacle.y
+            ) {
+                // Collision détectée
+                obstacles.splice(i, 1);
+                lives--;
                 livesEl.textContent = lives;
-                if (soundEnabled) playBatterySound();
-            } else if (bonus.type === 'magnet') {
-                isMagnetActive = true;
-                magnetTimer = 3000; // 3 secondes
-                powerupIndicator.textContent = '🧲 Aimant actif';
-                powerupIndicator.classList.add('active');
-                if (soundEnabled) playMagnetSound();
+                
+                if (soundEnabled) playGameOverSound();
+                
+                if (lives <= 0) {
+                    endGame();
+                }
+                break;
             }
-            break;
+        }
+        
+        // Collisions avec les bonus
+        for (let i = 0; i < bonuses.length; i++) {
+            const bonus = bonuses[i];
+            if (
+                player.x < bonus.x + bonus.width &&
+                player.x + player.width > bonus.x &&
+                player.y < bonus.y + bonus.height &&
+                player.y + player.height > bonus.y
+            ) {
+                // Bonus collecté
+                bonuses.splice(i, 1);
+                
+                if (bonus.type === 'coin') {
+                    score += isDoubleScoreActive ? 20 : 10;
+                    if (soundEnabled) playCoinSound();
+                } else if (bonus.type === 'battery') {
+                    lives = Math.min(lives + 1, 3);
+                    livesEl.textContent = lives;
+                    if (soundEnabled) playBatterySound();
+                } else if (bonus.type === 'magnet') {
+                    isMagnetActive = true;
+                    magnetTimer = 3000; // 3 secondes
+                    powerupIndicator.textContent = '🧲 Aimant actif';
+                    powerupIndicator.classList.add('active');
+                    if (soundEnabled) playMagnetSound();
+                }
+                break;
+            }
+        }
+    } else {
+        // Collisions avec les obstacles (mode multijoueur)
+        for (let i = 0; i < obstacles.length; i++) {
+            const obstacle = obstacles[i];
+            for (let j = 0; j < players.length; j++) {
+                if (
+                    players[j].x < obstacle.x + obstacle.width &&
+                    players[j].x + players[j].width > obstacle.x &&
+                    players[j].y < obstacle.y + obstacle.height &&
+                    players[j].y + players[j].height > obstacle.y
+                ) {
+                    // Collision détectée
+                    obstacles.splice(i, 1);
+                    players[j].lives--;
+                    if (j === 0) player1LivesEl.textContent = players[j].lives;
+                    else player2LivesEl.textContent = players[j].lives;
+                    
+                    if (soundEnabled) playGameOverSound();
+                    
+                    // Vérifier si les deux joueurs sont morts
+                    if (players[0].lives <= 0 && players[1].lives <= 0) {
+                        endGame();
+                    }
+                    break;
+                }
+            }
+        }
+        
+        // Collisions avec les bonus (mode multijoueur)
+        for (let i = 0; i < bonuses.length; i++) {
+            const bonus = bonuses[i];
+            for (let j = 0; j < players.length; j++) {
+                if (
+                    players[j].x < bonus.x + bonus.width &&
+                    players[j].x + players[j].width > bonus.x &&
+                    players[j].y < bonus.y + bonus.height &&
+                    players[j].y + players[j].height > bonus.y
+                ) {
+                    // Bonus collecté
+                    bonuses.splice(i, 1);
+                    
+                    if (bonus.type === 'coin') {
+                        players[j].score += isDoubleScoreActive ? 20 : 10;
+                        if (j === 0) player1ScoreEl.textContent = Math.floor(players[j].score);
+                        else player2ScoreEl.textContent = Math.floor(players[j].score);
+                        if (soundEnabled) playCoinSound();
+                    } else if (bonus.type === 'battery') {
+                        players[j].lives = Math.min(players[j].lives + 1, 3);
+                        if (j === 0) player1LivesEl.textContent = players[j].lives;
+                        else player2LivesEl.textContent = players[j].lives;
+                        if (soundEnabled) playBatterySound();
+                    } else if (bonus.type === 'magnet') {
+                        isMagnetActive = true;
+                        magnetTimer = 3000; // 3 secondes
+                        multiplayerPowerupIndicator.textContent = '🧲 Aimant actif';
+                        multiplayerPowerupIndicator.classList.add('active');
+                        if (soundEnabled) playMagnetSound();
+                    }
+                    break;
+                }
+            }
         }
     }
 }
@@ -622,7 +885,11 @@ function updatePowerUps(deltaTime) {
         magnetTimer -= deltaTime;
         if (magnetTimer <= 0) {
             isMagnetActive = false;
-            powerupIndicator.classList.remove('active');
+            if (gameMode === 'single') {
+                powerupIndicator.classList.remove('active');
+            } else {
+                multiplayerPowerupIndicator.classList.remove('active');
+            }
         }
     }
     
@@ -630,7 +897,11 @@ function updatePowerUps(deltaTime) {
         doubleScoreTimer -= deltaTime;
         if (doubleScoreTimer <= 0) {
             isDoubleScoreActive = false;
-            powerupIndicator.classList.remove('active');
+            if (gameMode === 'single') {
+                powerupIndicator.classList.remove('active');
+            } else {
+                multiplayerPowerupIndicator.classList.remove('active');
+            }
         }
     }
 }
@@ -649,12 +920,18 @@ function checkSkinUnlocks() {
 // Fin du jeu
 function endGame() {
     gameRunning = false;
-    backgroundMusic.pause();
+    stopBackgroundMusic();
     
-    finalScoreEl.textContent = Math.floor(score);
-    finalBestScoreEl.textContent = bestScore;
-    
-    gameOverScreen.classList.remove('hidden');
+    if (gameMode === 'single') {
+        finalScoreEl.textContent = Math.floor(score);
+        finalBestScoreEl.textContent = bestScore;
+        gameOverScreen.classList.remove('hidden');
+    } else {
+        multiplayerFinalScoreP1El.textContent = Math.floor(players[0].score);
+        multiplayerFinalScoreP2El.textContent = Math.floor(players[1].score);
+        multiplayerFinalBestScoreEl.textContent = bestScore;
+        multiplayerGameOverScreen.classList.remove('hidden');
+    }
     
     if (soundEnabled) playGameOverSound();
 }
@@ -676,14 +953,13 @@ function draw() {
     // Dessiner les bonus
     drawBonuses();
     
-    // Dessiner le joueur
-    drawPlayer();
-    
-    // Dessiner le score en haut (redondant avec le DOM, mais pour le style)
-    ctx.fillStyle = 'white';
-    ctx.font = '20px Press Start 2P';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Score: ${Math.floor(score)}`, 20, 30);
+    if (gameMode === 'single') {
+        // Dessiner le joueur (mode solo)
+        drawPlayer();
+    } else {
+        // Dessiner les joueurs (mode multijoueur)
+        drawPlayers();
+    }
 }
 
 // Dessiner le fond
@@ -769,7 +1045,7 @@ function drawBonuses() {
     });
 }
 
-// Dessiner le joueur
+// Dessiner le joueur (mode solo)
 function drawPlayer() {
     const selectedSkin = skins.find(skin => skin.id === player.skin);
     const color = selectedSkin ? selectedSkin.color : player.color;
@@ -788,7 +1064,7 @@ function drawPlayer() {
     ctx.fillStyle = '#7f8c8d';
     ctx.fillRect(player.x + 12, player.y + 12, 16, 11);
     
-    // Yeux (pour le style)
+    // Yeux
     ctx.fillStyle = 'white';
     ctx.beginPath();
     ctx.arc(player.x + 10, player.y + 20, 3, 0, Math.PI * 2);
@@ -803,6 +1079,50 @@ function drawPlayer() {
     ctx.beginPath();
     ctx.arc(player.x + 20, player.y + 30, 8, 0, Math.PI);
     ctx.stroke();
+}
+
+// Dessiner les joueurs (mode multijoueur)
+function drawPlayers() {
+    for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        const selectedSkin = skins.find(skin => skin.id === p.skin);
+        const color = selectedSkin ? selectedSkin.color : p.color;
+        
+        // Corps de la poubelle
+        ctx.fillStyle = color;
+        ctx.fillRect(p.x, p.y, p.width, p.height);
+        
+        // Couvercle
+        ctx.fillStyle = '#2c3e50';
+        ctx.fillRect(p.x - 5, p.y, p.width + 10, 10);
+        
+        // Écran tactile
+        ctx.fillStyle = '#ecf0f1';
+        ctx.fillRect(p.x + 10, p.y + 10, 20, 15);
+        ctx.fillStyle = '#7f8c8d';
+        ctx.fillRect(p.x + 12, p.y + 12, 16, 11);
+        
+        // Yeux
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(p.x + 10, p.y + 20, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x + 30, p.y + 20, 3, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Bouche
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x + 20, p.y + 30, 8, 0, Math.PI);
+        ctx.stroke();
+        
+        // Indiquer le numéro du joueur
+        ctx.fillStyle = 'white';
+        ctx.font = '16px Press Start 2P';
+        ctx.fillText(`P${i + 1}`, p.x + 5, p.y + 45);
+    }
 }
 
 // ==================== DÉMARRAGE ====================
