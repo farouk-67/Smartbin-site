@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBin Dash - Le Jeu Addictif</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Menu Principal -->
+    <div id="menu" class="menu">
+        <div class="menu-content">
+            <h1>SMARTBIN DASH</h1>
+            <p class="subtitle">Évite les déchets et collecte les bonus !</p>
+            
+            <div class="score-display">
+                <p>Meilleur score: <span id="best-score">0</span></p>
+            </div>
+            
+            <button id="play-btn" class="btn">JOUER</button>
+            <button id="skins-btn" class="btn">SKINS</button>
+            <button id="rules-btn" class="btn">RÈGLES</button>
+            
+            <div class="credits">
+                <p>Contrôles: Clic / Espace / Touche</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Skins -->
+    <div id="skins-menu" class="menu hidden">
+        <div class="menu-content">
+            <h1>SKINS</h1>
+            <p class="subtitle">Déblocage avec tes points</p>
+            
+            <div class="skins-grid" id="skins-grid">
+                <!-- Les skins seront ajoutés dynamiquement via JS -->
+            </div>
+            
+            <button id="back-to-menu" class="btn">RETOUR</button>
+        </div>
+    </div>
+
+    <!-- Menu Règles -->
+    <div id="rules-menu" class="menu hidden">
+        <div class="menu-content">
+            <h1>RÈGLES</h1>
+            <div class="rules-text">
+                <p><strong>But:</strong> Survivre le plus longtemps possible en évitant les déchets.</p>
+                <p><strong>Contrôles:</strong> Appuie sur <strong>Espace</strong> ou <strong>clique/touche</strong> pour sauter.</p>
+                <p><strong>Obstacles:</strong> Évite les sacs poubelles et déchets toxiques.</p>
+                <p><strong>Bonus:</strong></p>
+                <ul>
+                    <li>💰 <strong>Pièce:</strong> +10 points.</li>
+                    <li>🔋 <strong>Batterie:</strong> +1 vie.</li>
+                    <li>🧲 <strong>Aimant:</strong> Attire les bonus pendant 3 secondes.</li>
+                </ul>
+                <p><strong>Skins:</strong> Déblocage à 50, 100 et 200 points.</p>
+            </div>
+            
+            <button id="back-to-menu-rules" class="btn">RETOUR</button>
+        </div>
+    </div>
+
+    <!-- Jeu -->
+    <div id="game-container" class="hidden">
+        <canvas id="game-canvas"></canvas>
+        <div class="game-ui">
+            <div class="score-container">
+                <p>Score: <span id="current-score">0</span></p>
+                <p>Vies: <span id="lives">3</span> ❤️</p>
+            </div>
+            <div class="powerup-indicator" id="powerup-indicator"></div>
+        </div>
+        
+        <!-- Écran Game Over -->
+        <div id="game-over-screen" class="game-over-screen hidden">
+            <div class="game-over-content">
+                <h2>GAME OVER</h2>
+                <p>Score: <span id="final-score">0</span></p>
+                <p>Meilleur score: <span id="final-best-score">0</span></p>
+                <button id="restart-btn" class="btn">REJOUER</button>
+                <button id="menu-btn" class="btn">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
